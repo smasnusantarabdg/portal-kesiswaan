@@ -2636,6 +2636,68 @@
       };
     }
 
+    let cloudSyncReady = false;
+    let cloudSaveTimer = null;
+    let cloudSaveInProgress = false;
+
+    async function initializeCloudState(user) {
+      if (!supabaseClient || !user) throw new Error('Sesi Supabase tidak tersedia.');
+      const { data, error } = await supabaseClient
+        .from('kesiswaan_portal_state')
+        .select('state')
+        .eq('id', 'main')
+        .maybeSingle();
+      if (error) throw error;
+
+      if (data && data.state) {
+        appState = mergeWithDefaults(data.state);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        showToast('Data portal berhasil dimuat dari penyimpanan online.');
+      } else {
+        const { error: seedError } = await supabaseClient
+          .from('kesiswaan_portal_state')
+          .upsert({
+            id: 'main',
+            state: appState,
+            updated_at: new Date().toISOString(),
+            updated_by: user.id
+          }, { onConflict: 'id' });
+        if (seedError) throw seedError;
+        showToast('Data awal berhasil disimpan ke penyimpanan online.');
+      }
+      cloudSyncReady = true;
+    }
+
+    async function saveCloudState() {
+      if (!cloudSyncReady || !supabaseClient || cloudSaveInProgress) return;
+      cloudSaveInProgress = true;
+      try {
+        const { data: userData, error: userError } = await supabaseClient.auth.getUser();
+        if (userError) throw userError;
+        if (!userData.user) throw new Error('Sesi admin berakhir. Silakan login kembali.');
+        const { error } = await supabaseClient
+          .from('kesiswaan_portal_state')
+          .upsert({
+            id: 'main',
+            state: appState,
+            updated_at: new Date().toISOString(),
+            updated_by: userData.user.id
+          }, { onConflict: 'id' });
+        if (error) throw error;
+      } catch (err) {
+        console.error('Sinkronisasi cloud gagal:', err);
+        showToast('Perubahan tersimpan di browser, tetapi gagal disinkronkan online: ' + (err.message || 'Periksa koneksi.'));
+      } finally {
+        cloudSaveInProgress = false;
+      }
+    }
+
+    function scheduleCloudSave() {
+      if (!cloudSyncReady) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(saveCloudState, 1200);
+    }
+
     function saveAppState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
@@ -2643,6 +2705,7 @@
         console.error('Penyimpanan lokal penuh:', err);
         showToast('Peringatan: Memori browser penuh! Kurangi ukuran foto/PDF atau gunakan tautan Google Drive.');
       }
+      scheduleCloudSave();
     }
 
     function ensureBkState() {
@@ -2924,12 +2987,13 @@
           await supabaseClient.auth.signOut();
           throw new Error('Akun ini belum memiliki hak akses admin PORTAL KESISWAAN.');
         }
+        await initializeCloudState(data.user);
         SoundFX.playSuccess();
         document.getElementById('cinema-stage').classList.add('stage-dismissed');
         document.getElementById('main-portal').classList.remove('hidden');
         applyBrandingAndTheme();
         renderAllViews();
-        showToast('Login admin berhasil. Selamat datang di Portal Kesiswaan!');
+        showToast('Login admin berhasil. Data tersinkron dengan Supabase.');
       } catch (err) {
         console.error('Login Supabase gagal:', err);
         SoundFX.playError();
