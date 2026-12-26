@@ -2639,6 +2639,90 @@
     let cloudSyncReady = false;
     let cloudSaveTimer = null;
     let cloudSaveInProgress = false;
+    let cloudSavePending = false;
+    const storageUrlToMarker = new Map();
+    const storageMarkerToUrl = new Map();
+    const uploadedDataUrlToMarker = new Map();
+    const PORTAL_STORAGE_BUCKET = 'portal-kesiswaan-assets';
+    const STORAGE_MARKER_PREFIX = 'supabase-storage://portal-kesiswaan-assets/';
+
+    function isStorageMarker(value) {
+      return typeof value === 'string' && value.startsWith(STORAGE_MARKER_PREFIX);
+    }
+
+    function getStoragePath(marker) {
+      return marker.slice(STORAGE_MARKER_PREFIX.length);
+    }
+
+    async function resolveStorageMarker(marker) {
+      if (storageMarkerToUrl.has(marker)) return storageMarkerToUrl.get(marker);
+      const path = getStoragePath(marker);
+      const result = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET).createSignedUrl(path, 604800);
+      if (result.error) throw result.error;
+      storageMarkerToUrl.set(marker, result.data.signedUrl);
+      storageUrlToMarker.set(result.data.signedUrl, marker);
+      return result.data.signedUrl;
+    }
+
+    async function uploadDataUrlToStorage(dataUrl) {
+      if (uploadedDataUrlToMarker.has(dataUrl)) {
+        const marker = uploadedDataUrlToMarker.get(dataUrl);
+        return { marker: marker, url: await resolveStorageMarker(marker) };
+      }
+      const response = await fetch(dataUrl);
+      const blob = await response.blob();
+      const mime = blob.type || 'application/octet-stream';
+      const extension = mime === 'application/pdf' ? 'pdf'
+        : mime === 'image/png' ? 'png'
+        : mime === 'image/webp' ? 'webp'
+        : mime === 'image/gif' ? 'gif'
+        : mime === 'image/svg+xml' ? 'svg' : 'jpg';
+      const randomPart = window.crypto && window.crypto.randomUUID
+        ? window.crypto.randomUUID()
+        : String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+      const path = 'portal/' + randomPart + '.' + extension;
+      const result = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET)
+        .upload(path, blob, { contentType: mime, upsert: false });
+      if (result.error) throw result.error;
+      const marker = STORAGE_MARKER_PREFIX + path;
+      uploadedDataUrlToMarker.set(dataUrl, marker);
+      return { marker: marker, url: await resolveStorageMarker(marker) };
+    }
+
+    async function transformStorageValues(value, mode) {
+      if (typeof value === 'string') {
+        if (mode === 'toStorage') {
+          if (isStorageMarker(value)) return value;
+          if (storageUrlToMarker.has(value)) return storageUrlToMarker.get(value);
+          if (/^data:(image\\/|application\\/pdf)/i.test(value)) {
+            const uploaded = await uploadDataUrlToStorage(value);
+            return uploaded.marker;
+          }
+          return value;
+        }
+        if (isStorageMarker(value)) return await resolveStorageMarker(value);
+        return value;
+      }
+      if (Array.isArray(value)) {
+        const result = [];
+        for (const item of value) result.push(await transformStorageValues(item, mode));
+        return result;
+      }
+      if (value && typeof value === 'object') {
+        const result = {};
+        for (const [key, item] of Object.entries(value)) {
+          result[key] = await transformStorageValues(item, mode);
+        }
+        return result;
+      }
+      return value;
+    }
+
+    async function prepareStateForCloud() {
+      const canonicalState = await transformStorageValues(appState, 'toStorage');
+      const displayState = await transformStorageValues(canonicalState, 'toDisplay');
+      return { canonicalState: canonicalState, displayState: displayState };
+    }
 
     async function initializeCloudState(user) {
       if (!supabaseClient || !user) throw new Error('Sesi Supabase tidak tersedia.');
@@ -2650,46 +2734,65 @@
       if (error) throw error;
 
       if (data && data.state) {
-        appState = mergeWithDefaults(data.state);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        const canonicalState = mergeWithDefaults(data.state);
+        appState = await transformStorageValues(canonicalState, 'toDisplay');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(canonicalState));
         showToast('Data portal berhasil dimuat dari penyimpanan online.');
       } else {
+        const prepared = await prepareStateForCloud();
         const { error: seedError } = await supabaseClient
           .from('kesiswaan_portal_state')
           .upsert({
             id: 'main',
-            state: appState,
+            state: prepared.canonicalState,
             updated_at: new Date().toISOString(),
             updated_by: user.id
           }, { onConflict: 'id' });
         if (seedError) throw seedError;
+        appState = prepared.displayState;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(prepared.canonicalState));
         showToast('Data awal berhasil disimpan ke penyimpanan online.');
       }
       cloudSyncReady = true;
     }
 
     async function saveCloudState() {
-      if (!cloudSyncReady || !supabaseClient || cloudSaveInProgress) return;
+      if (!cloudSyncReady || !supabaseClient) return false;
+      if (cloudSaveInProgress) {
+        cloudSavePending = true;
+        return false;
+      }
       cloudSaveInProgress = true;
+      let succeeded = false;
       try {
         const { data: userData, error: userError } = await supabaseClient.auth.getUser();
         if (userError) throw userError;
         if (!userData.user) throw new Error('Sesi admin berakhir. Silakan login kembali.');
+        const prepared = await prepareStateForCloud();
         const { error } = await supabaseClient
           .from('kesiswaan_portal_state')
           .upsert({
             id: 'main',
-            state: appState,
+            state: prepared.canonicalState,
             updated_at: new Date().toISOString(),
             updated_by: userData.user.id
           }, { onConflict: 'id' });
         if (error) throw error;
+        appState = prepared.displayState;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(prepared.canonicalState));
+        succeeded = true;
       } catch (err) {
         console.error('Sinkronisasi cloud gagal:', err);
-        showToast('Perubahan tersimpan di browser, tetapi gagal disinkronkan online: ' + (err.message || 'Periksa koneksi.'));
+        showToast('Sinkronisasi online gagal: ' + (err.message || 'Periksa koneksi dan kapasitas penyimpanan.'));
       } finally {
         cloudSaveInProgress = false;
+        if (cloudSavePending) {
+          cloudSavePending = false;
+          scheduleCloudSave();
+        }
       }
+      if (succeeded) showToast('Data dan media berhasil disimpan online.');
+      return succeeded;
     }
 
     function scheduleCloudSave() {
@@ -2703,7 +2806,7 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       } catch (err) {
         console.error('Penyimpanan lokal penuh:', err);
-        showToast('Peringatan: Memori browser penuh! Kurangi ukuran foto/PDF atau gunakan tautan Google Drive.');
+        showToast('Peringatan: Memori browser penuh! Data akan dicoba disimpan ke cloud.');
       }
       scheduleCloudSave();
     }
@@ -5142,21 +5245,30 @@
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = async (ev) => {
         try {
           const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== 'object') throw new Error('Struktur backup tidak dikenali.');
           appState = mergeWithDefaults(parsed);
-          saveAppState();
           applyBrandingAndTheme();
           renderAllViews();
           closeModal('modal-settings');
+          if (cloudSyncReady) {
+            showToast('Backup dibaca. Foto, gambar, dan PDF sedang diunggah ke penyimpanan online...');
+            clearTimeout(cloudSaveTimer);
+            const saved = await saveCloudState();
+            if (!saved) throw new Error('Data backup belum berhasil tersimpan online. Periksa pesan kesalahan di layar.');
+          } else {
+            saveAppState();
+            showToast('Backup dimuat di browser. Login admin untuk menyinkronkannya ke cloud.');
+          }
           SoundFX.playSuccess();
-          showToast('Seluruh data & foto dari file backup berhasil dimuat!');
         } catch (err) {
-          console.error(err);
-          showToast('Format file backup tidak valid.');
+          console.error('Impor backup gagal:', err);
+          showToast('Impor belum selesai: ' + (err.message || 'Format backup tidak valid.'));
         }
       };
+      reader.onerror = () => showToast('File backup tidak dapat dibaca.');
       reader.readAsText(file);
       e.target.value = '';
     }
