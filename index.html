@@ -2694,7 +2694,7 @@
         if (mode === 'toStorage') {
           if (isStorageMarker(value)) return value;
           if (storageUrlToMarker.has(value)) return storageUrlToMarker.get(value);
-          if (/^data:(image\\/|application\\/pdf)/i.test(value)) {
+          if (/^data:(image\/|application\/pdf)/i.test(value)) {
             const uploaded = await uploadDataUrlToStorage(value);
             return uploaded.marker;
           }
