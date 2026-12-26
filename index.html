@@ -2719,7 +2719,8 @@
     }
 
     async function prepareStateForCloud() {
-      const canonicalState = await transformStorageValues(appState, 'toStorage');
+      const snapshot = clone(appState);
+      const canonicalState = await transformStorageValues(snapshot, 'toStorage');
       const displayState = await transformStorageValues(canonicalState, 'toDisplay');
       return { canonicalState: canonicalState, displayState: displayState };
     }
@@ -2778,7 +2779,6 @@
             updated_by: userData.user.id
           }, { onConflict: 'id' });
         if (error) throw error;
-        appState = prepared.displayState;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(prepared.canonicalState));
         succeeded = true;
       } catch (err) {
