@@ -818,8 +818,8 @@
 
           <form onsubmit="handleLoginSubmit(event)" class="w-full mt-5 space-y-3 text-left">
             <div>
-              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">Username</label>
-              <input type="text" id="login-username" required autocomplete="username" placeholder="kesiswaan"
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">Email Admin</label>
+              <input type="email" id="login-username" required autocomplete="username" placeholder="email admin Supabase"
                 class="w-full px-4 py-3 rounded-2xl bg-white/95 border-2 border-sky-100 focus:border-sky-400 font-bold text-sm text-slate-800 outline-none shadow-inner" />
             </div>
             <div>
@@ -841,9 +841,7 @@
             </button>
 
             <div class="flex items-center justify-between gap-2 pt-2 text-[11px]">
-              <button type="button" onclick="autofillLoginDemo()" class="font-extrabold text-sky-700 hover:text-emerald-600 underline decoration-sky-300 underline-offset-2">
-                Isi Otomatis Akun
-              </button>
+
               <button type="button" onclick="toggleCinemaLamp()" class="font-bold text-slate-500 hover:text-slate-700">
                 Matikan Lampu
               </button>
@@ -1849,14 +1847,6 @@
             <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1">Teks Copyright Footer</label>
             <input type="text" id="set-copyright" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border-2 border-sky-100 font-bold text-xs outline-none" />
           </div>
-          <div>
-            <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1">Username Login</label>
-            <input type="text" id="set-username" required class="w-full px-3.5 py-2.5 rounded-2xl bg-white border-2 border-sky-100 font-bold text-xs outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1">Kata Sandi Login</label>
-            <input type="text" id="set-password" required class="w-full px-3.5 py-2.5 rounded-2xl bg-white border-2 border-sky-100 font-bold text-xs outline-none" />
-          </div>
         </div>
 
         <div class="flex justify-end">
@@ -2332,6 +2322,10 @@
        ===================================================================== */
     const STORAGE_KEY = 'PORTAL_KESISWAAN_NUSANTARA_2026_2027_V3';
 
+    const supabaseClient = window.supabase?.createClient
+      ? window.supabase.createClient(window.PORTAL_SUPABASE_CONFIG.url, window.PORTAL_SUPABASE_CONFIG.anonKey)
+      : null;
+
     const MONTHS_ORDER = [
       { key: '2026-07', label: "Jul '26", full: 'Juli 2026', semester: 'Ganjil' },
       { key: '2026-08', label: "Agu '26", full: 'Agustus 2026', semester: 'Ganjil' },
@@ -2366,8 +2360,6 @@
         igHandle: '@smasnusantara.official',
         igUrl: 'https://instagram.com',
         copyright: '© 2026–2027 Bidang Kesiswaan SMAS Nusantara. Hak Cipta Dilindungi.',
-        username: 'kesiswaan',
-        password: 'nusantara2026',
         avatar: '',
         background: '',
         overlayOpacity: 0.72,
@@ -2621,7 +2613,12 @@
       const def = clone(INITIAL_DATA);
       if (!parsed || typeof parsed !== 'object') return def;
       return {
-        settings: { ...def.settings, ...(parsed.settings || {}) },
+        settings: (() => {
+          const settings = { ...def.settings, ...(parsed.settings || {}) };
+          delete settings.username;
+          delete settings.password;
+          return settings;
+        })(),
         narrative: { ...def.narrative, ...(parsed.narrative || {}) },
         classes: Array.isArray(parsed.classes) && parsed.classes.length ? parsed.classes : def.classes,
         achievements: Array.isArray(parsed.achievements) ? parsed.achievements : def.achievements,
@@ -2901,42 +2898,54 @@
       }
     }
 
-    function autofillLoginDemo() {
-      SoundFX.playClick();
-      document.getElementById('login-username').value = appState.settings.username;
-      document.getElementById('login-password').value = appState.settings.password;
-      document.getElementById('login-error-msg').classList.add('hidden');
-    }
-
     function togglePasswordVisibility() {
       const inp = document.getElementById('login-password');
       if (!inp) return;
       inp.type = inp.type === 'password' ? 'text' : 'password';
     }
 
-    function handleLoginSubmit(e) {
+    async function handleLoginSubmit(e) {
       e.preventDefault();
-      const u = document.getElementById('login-username').value.trim();
-      const p = document.getElementById('login-password').value;
+      const email = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
       const errBox = document.getElementById('login-error-msg');
-
-      if (u === appState.settings.username && p === appState.settings.password) {
-        errBox.classList.add('hidden');
+      const submitButton = e.submitter || e.target.querySelector('button[type="submit"]');
+      if (!supabaseClient) {
+        errBox.textContent = 'Koneksi Supabase belum tersedia. Muat ulang halaman.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (submitButton) submitButton.disabled = true;
+      errBox.classList.add('hidden');
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (data.user?.app_metadata?.portal_kesiswaan_admin !== true) {
+          await supabaseClient.auth.signOut();
+          throw new Error('Akun ini belum memiliki hak akses admin PORTAL KESISWAAN.');
+        }
         SoundFX.playSuccess();
         document.getElementById('cinema-stage').classList.add('stage-dismissed');
         document.getElementById('main-portal').classList.remove('hidden');
         applyBrandingAndTheme();
         renderAllViews();
-        showToast('Selamat datang di Portal Kesiswaan SMAS Nusantara!');
-      } else {
+        showToast('Login admin berhasil. Selamat datang di Portal Kesiswaan!');
+      } catch (err) {
+        console.error('Login Supabase gagal:', err);
         SoundFX.playError();
-        errBox.textContent = 'Username atau kata sandi tidak sesuai. Klik "Isi Otomatis Akun" jika lupa.';
+        errBox.textContent = err.message || 'Email atau kata sandi tidak sesuai.';
         errBox.classList.remove('hidden');
+      } finally {
+        if (submitButton) submitButton.disabled = false;
       }
     }
 
-    function logoutToCinema() {
+    async function logoutToCinema() {
       SoundFX.playSwitch();
+      if (supabaseClient) {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) console.error('Logout Supabase gagal:', error);
+      }
       document.getElementById('main-portal').classList.add('hidden');
       const stage = document.getElementById('cinema-stage');
       stage.classList.remove('stage-dismissed');
@@ -5027,8 +5036,6 @@
       document.getElementById('set-ig-handle').value = s.igHandle;
       document.getElementById('set-ig-url').value = s.igUrl;
       document.getElementById('set-copyright').value = s.copyright;
-      document.getElementById('set-username').value = s.username;
-      document.getElementById('set-password').value = s.password;
       openModal('modal-settings');
     }
 
@@ -5041,8 +5048,6 @@
       appState.settings.igHandle = document.getElementById('set-ig-handle').value.trim();
       appState.settings.igUrl = document.getElementById('set-ig-url').value.trim();
       appState.settings.copyright = document.getElementById('set-copyright').value.trim();
-      appState.settings.username = document.getElementById('set-username').value.trim();
-      appState.settings.password = document.getElementById('set-password').value;
       saveAppState();
       applyBrandingAndTheme();
       closeModal('modal-settings');
