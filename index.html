@@ -2644,6 +2644,9 @@
     const storageMarkerToUrl = new Map();
     const uploadedDataUrlToMarker = new Map();
     const PORTAL_STORAGE_BUCKET = 'portal-kesiswaan-assets';
+    const PUBLIC_AVATAR_BUCKET = 'portal-kesiswaan-public';
+    const PUBLIC_AVATAR_PATH = 'profile/avatar.jpg';
+    const PUBLIC_AVATAR_URL = 'https://xxtpynlncqvhhilmurkk.supabase.co/storage/v1/object/public/portal-kesiswaan-public/profile/avatar.jpg';
     const STORAGE_MARKER_PREFIX = 'supabase-storage://portal-kesiswaan-assets/';
 
     function isStorageMarker(value) {
@@ -2662,6 +2665,20 @@
       storageMarkerToUrl.set(marker, result.data.signedUrl);
       storageUrlToMarker.set(result.data.signedUrl, marker);
       return result.data.signedUrl;
+    }
+
+    async function uploadPublicAvatar(source) {
+      if (!supabaseClient) throw new Error('Koneksi penyimpanan belum tersedia.');
+      const response = await fetch(source);
+      if (!response.ok) throw new Error('Foto profil lama tidak dapat dibaca.');
+      const blob = await response.blob();
+      const result = await supabaseClient.storage.from(PUBLIC_AVATAR_BUCKET).upload(
+        PUBLIC_AVATAR_PATH,
+        blob,
+        { contentType: 'image/jpeg', cacheControl: '0', upsert: true }
+      );
+      if (result.error) throw result.error;
+      return supabaseClient.storage.from(PUBLIC_AVATAR_BUCKET).getPublicUrl(PUBLIC_AVATAR_PATH).data.publicUrl;
     }
 
     async function uploadDataUrlToStorage(dataUrl) {
@@ -2754,7 +2771,25 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(prepared.canonicalState));
         showToast('Data awal berhasil disimpan ke penyimpanan online.');
       }
+      let avatarMigrated = false;
+      const currentAvatar = appState.settings?.avatar;
+      if (currentAvatar && (
+        /^data:image\//i.test(currentAvatar) ||
+        storageUrlToMarker.has(currentAvatar)
+      )) {
+        try {
+          appState.settings.avatar = await uploadPublicAvatar(currentAvatar);
+          avatarMigrated = true;
+        } catch (avatarError) {
+          console.warn('Migrasi foto profil publik belum berhasil:', avatarError);
+          showToast('Data portal dimuat, tetapi foto profil belum berhasil dipindahkan ke penyimpanan publik.');
+        }
+      }
       cloudSyncReady = true;
+      if (avatarMigrated) {
+        const avatarSaved = await saveCloudState();
+        if (!avatarSaved) showToast('Foto profil sudah diunggah, tetapi tautannya belum tersimpan ke data portal. Coba simpan ulang.');
+      }
     }
 
     async function saveCloudState() {
@@ -3140,9 +3175,11 @@
       const igLink = document.getElementById('footer-ig-link');
       if (igLink) igLink.href = /^https?:\/\//i.test(s.igUrl || '') ? s.igUrl : 'https://instagram.com';
 
-      const avatarHTML = s.avatar
-        ? `<img src="${s.avatar}" alt="Foto Profil Kesiswaan" class="w-full h-full object-cover object-top" />`
-        : `<span class="font-display font-bold text-sky-700">SN</span>`;
+      const avatarIsPrivate = s.avatar && (
+        isStorageMarker(s.avatar) || storageUrlToMarker.has(s.avatar)
+      );
+      const avatarSource = s.avatar && !avatarIsPrivate ? s.avatar : PUBLIC_AVATAR_URL;
+      const avatarHTML = `<img src="${avatarSource}" alt="Foto Profil Kesiswaan" class="w-full h-full object-cover object-top" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'font-display font-bold text-sky-700',textContent:'SN'}))" />`;
       const headerAv = document.getElementById('header-avatar-box');
       const loginAv = document.getElementById('login-avatar-preview');
       if (headerAv) headerAv.innerHTML = avatarHTML;
@@ -3169,14 +3206,24 @@
     function handleAvatarUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
-      compressImageFile(file, 420, 0.84, (dataUrl) => {
-        appState.settings.avatar = dataUrl;
-        saveAppState();
-        applyBrandingAndTheme();
-        renderTeamView();
-        renderBkView();
-        SoundFX.playSuccess();
-        showToast('Foto Kesiswaan berhasil diperbarui di frame 3D!');
+      compressImageFile(file, 420, 0.84, async (dataUrl) => {
+        try {
+          appState.settings.avatar = await uploadPublicAvatar(dataUrl);
+          saveAppState();
+          applyBrandingAndTheme();
+          renderTeamView();
+          renderBkView();
+          SoundFX.playSuccess();
+          showToast('Foto Kesiswaan berhasil diperbarui dan dapat dilihat publik.');
+        } catch (err) {
+          console.error('Upload foto profil publik gagal:', err);
+          appState.settings.avatar = dataUrl;
+          saveAppState();
+          applyBrandingAndTheme();
+          renderTeamView();
+          renderBkView();
+          showToast('Foto tampil di perangkat ini, tetapi upload publik gagal: ' + (err.message || 'Periksa koneksi.'));
+        }
       });
     }
 
