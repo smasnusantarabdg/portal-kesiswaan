@@ -3867,9 +3867,15 @@
       const supSlot = document.getElementById('team-support-slot');
       if (!hubSlot || !primSlot || !supSlot) return;
 
-      const hub = appState.team.find(t => t.tier === 'hub') || appState.team[0];
-      const primaries = appState.team.filter(t => t.tier === 'primary');
-      const supports = appState.team.filter(t => t.tier === 'support');
+      let hub = null;
+      const primaries = [];
+      const supports = [];
+      for (const member of appState.team) {
+        if (!hub && member.tier === 'hub') hub = member;
+        if (member.tier === 'primary') primaries.push(member);
+        else if (member.tier === 'support') supports.push(member);
+      }
+      hub = hub || appState.team[0];
 
       const buildNode = (node) => {
         const isHub = node.tier === 'hub';
