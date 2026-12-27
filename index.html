@@ -741,6 +741,41 @@
         break-inside: avoid;
       }
     }
+
+    /* Performance mode for mobile: retain layout and colors, reduce costly effects. */
+    @media (max-width: 768px) {
+      html {
+        scroll-behavior: auto !important;
+      }
+
+      body {
+        background-attachment: scroll !important;
+      }
+
+      #custom-bg-overlay,
+      .card-3d,
+      [class*="backdrop-blur"] {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+      }
+
+      .ambient-orb {
+        animation: none !important;
+        filter: none !important;
+        opacity: 0.12 !important;
+      }
+
+      .view-animate {
+        animation: none !important;
+      }
+
+      .card-3d,
+      .team-node-card,
+      .bk-step-card,
+      .bk-pillar-card {
+        transition: none !important;
+      }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-sky-200 selection:text-sky-900">
@@ -3408,9 +3443,6 @@
       const target = document.getElementById('view-' + tabName);
       if (target) {
         target.classList.remove('hidden');
-        target.classList.remove('view-animate');
-        void target.offsetWidth;
-        target.classList.add('view-animate');
       }
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
         btn.classList.toggle('active-tab', btn.dataset.tab === tabName);
@@ -3438,7 +3470,7 @@
       } else if (tabName === 'gallery') {
         renderGalleryView();
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
     function togglePresentationMode() {
