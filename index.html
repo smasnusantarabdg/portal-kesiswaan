@@ -5557,6 +5557,9 @@
             <div class="flex flex-wrap gap-2 shrink-0">
               <button type="button" onclick="downloadCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold">⬇️ Unduh</button>
               <button type="button" onclick="confirmRestoreCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold text-amber-700">↩ Pulihkan</button>
+              ${!loadOlder && index === 0
+                ? '<span class="px-3 py-2 text-[10px] font-bold text-slate-400" title="Arsip terbaru dilindungi">🔒 Dilindungi</span>'
+                : `<button type="button" onclick="confirmDeleteCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold text-rose-700">🗑 Hapus</button>`}
             </div>
           </div>`;
         }).join('');
@@ -5609,6 +5612,35 @@
         'Data portal saat ini akan diganti dengan isi arsip yang dipilih. Pastikan kondisi data sekarang sudah dicadangkan jika masih diperlukan.',
         () => restoreCloudArchive(fileName)
       );
+    }
+
+    function confirmDeleteCloudArchive(fileName) {
+      if (!/^[a-zA-Z0-9_-]+\.json$/.test(String(fileName || ''))) {
+        showToast('Nama file arsip tidak valid.');
+        return;
+      }
+      openConfirmDialog(
+        'Hapus Arsip Online?',
+        'Arsip yang dipilih akan dihapus permanen dari penyimpanan online dan tidak dapat dipulihkan. Unduh arsip terlebih dahulu jika masih diperlukan.',
+        () => deleteCloudArchive(fileName)
+      );
+    }
+
+    async function deleteCloudArchive(fileName) {
+      if (!cloudSyncReady || !supabaseClient) {
+        showToast('Login admin diperlukan untuk menghapus arsip.');
+        return;
+      }
+      try {
+        const path = getCloudArchivePath(fileName);
+        const { error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET).remove([path]);
+        if (error) throw error;
+        showToast('Arsip berhasil dihapus.');
+        await loadCloudArchives();
+      } catch (err) {
+        console.error('Penghapusan arsip gagal:', err);
+        showToast('Arsip gagal dihapus: ' + (err.message || 'Periksa koneksi dan izin penyimpanan.'));
+      }
     }
 
     function validateCloudArchive(archive) {
