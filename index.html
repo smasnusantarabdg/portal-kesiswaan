@@ -5638,6 +5638,7 @@
             <div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><p class="text-xs font-extrabold text-slate-800 break-all">${safeName}</p>${newestLabel}</div><p class="text-[10px] text-slate-500 mt-1">Dibuat: ${escapeHTML(dateLabel)} <span class="mx-1">•</span> Ukuran: ${escapeHTML(sizeLabel)}</p></div>
             <div class="flex flex-wrap gap-2 shrink-0">
               <button type="button" onclick="downloadCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold">⬇️ Unduh</button>
+              <button type="button" onclick="verifyCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold text-sky-700">✓ Periksa</button>
               <button type="button" onclick="confirmRestoreCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold text-amber-700">↩ Pulihkan</button>
               ${!loadOlder && index === 0
                 ? '<span class="px-3 py-2 text-[10px] font-bold text-slate-400" title="Arsip terbaru dilindungi">🔒 Dilindungi</span>'
@@ -5666,6 +5667,31 @@
         }
       } finally {
         cloudArchiveLoading = false;
+      }
+    }
+
+    async function verifyCloudArchive(fileName) {
+      if (!cloudSyncReady || !supabaseClient) {
+        showToast('Login admin diperlukan untuk memeriksa arsip.');
+        return;
+      }
+      try {
+        const path = getCloudArchivePath(fileName);
+        const { data, error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET).download(path);
+        if (error) throw error;
+        if (!data || data.size === 0) throw new Error('File arsip kosong.');
+        const rawText = await data.text();
+        let archive;
+        try {
+          archive = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error('Isi file bukan JSON yang valid.');
+        }
+        validateCloudArchive(archive);
+        showToast('Pemeriksaan berhasil: arsip valid dan dapat dibaca.');
+      } catch (err) {
+        console.error('Pemeriksaan integritas arsip gagal:', err);
+        showToast('Arsip tidak lolos pemeriksaan: ' + (err.message || 'Periksa koneksi atau file.'));
       }
     }
 
