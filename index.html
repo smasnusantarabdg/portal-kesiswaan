@@ -3554,6 +3554,8 @@
       showToast(presentationMode ? 'Mode Presentasi AKTIF — tombol edit disembunyikan.' : 'Mode Editor AKTIF — Anda bisa mengubah semua data.');
     }
 
+    let renderVisualFrame = null;
+
     function renderAllViews() {
       const renderers = {
         dashboard: renderDashboardView,
@@ -3575,12 +3577,16 @@
       safeRun(activeTab, renderer);
       safeRun('evidence-select', populateEvidenceProgramOptions);
 
-      setTimeout(() => {
-        if (activeTab === 'dashboard') safeRun('charts', drawDashboardCharts);
-        if (activeTab === 'classes') safeRun('cls-chart', drawClassesChart);
-        if (activeTab === 'team') safeRun('team-lines', drawTeamFlowLines);
-        if (activeTab === 'bk') safeRun('bk-lines', drawBkConnectors);
-      }, 80);
+      // Satukan permintaan gambar visual agar render beruntun tidak menumpuk.
+      if (renderVisualFrame !== null) cancelAnimationFrame(renderVisualFrame);
+      renderVisualFrame = requestAnimationFrame(() => {
+        renderVisualFrame = null;
+        const tabToDraw = activeTab;
+        if (tabToDraw === 'dashboard') safeRun('charts', drawDashboardCharts);
+        else if (tabToDraw === 'classes') safeRun('cls-chart', drawClassesChart);
+        else if (tabToDraw === 'team') safeRun('team-lines', drawTeamFlowLines);
+        else if (tabToDraw === 'bk') safeRun('bk-lines', drawBkConnectors);
+      });
     }
 
     /* =====================================================================
