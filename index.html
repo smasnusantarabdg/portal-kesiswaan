@@ -5361,8 +5361,9 @@
         grid.innerHTML = `<div class="col-span-full card-3d p-8 text-center text-sm font-bold text-slate-500">Belum ada bukti fisik pada filter ini. Klik tombol Unggah di atas untuk menambahkan.</div>`;
         return;
       }
+      const programsById = new Map(appState.programs.map(program => [program.id, program]));
       grid.innerHTML = items.map(ev => {
-        const prog = appState.programs.find(p => p.id === ev.programId);
+        const prog = programsById.get(ev.programId);
         let prev = '';
         if (ev.type === 'image' && ev.dataUrl) prev = `<img src="${ev.dataUrl}" alt="${escapeHTML(ev.title)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />`;
         else if (ev.type === 'pdf') prev = `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-orange-50 text-rose-700 p-4 text-center"><span class="text-4xl mb-1.5">📄</span><span class="text-xs font-extrabold uppercase">Dokumen PDF</span><span class="text-[11px] text-slate-600 mt-1 line-clamp-1">${escapeHTML(ev.fileName || '')}</span></div>`;
