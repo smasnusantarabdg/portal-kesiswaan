@@ -3785,7 +3785,7 @@
         const photo = node.photo || (isHub ? appState.settings.avatar : '');
         const isDimmed = highlightedTeamNodeId && highlightedTeamNodeId !== node.id && !isHub;
         const avatarInner = photo
-          ? `<img src="${photo}" alt="${escapeHTML(node.name)}" class="w-full h-full object-cover object-top rounded-[16px] bg-white" />`
+          ? `<img src="${photo}" alt="${escapeHTML(node.name)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover object-top rounded-[16px] bg-white" />`
           : `<div class="w-full h-full rounded-[16px] bg-gradient-to-br from-sky-50 to-emerald-100 flex items-center justify-center font-display font-bold text-2xl text-sky-800">${escapeHTML(getInitials(node.name))}</div>`;
 
         const photoClick = photo && presentationMode
@@ -3968,7 +3968,7 @@
         stepsGrid.innerHTML = getSortedBkSteps().map((st, idx) => {
           const num = String(st.order || idx + 1).padStart(2, '0');
           const imgHTML = st.photo
-            ? `<img src="${st.photo}" alt="${escapeHTML(st.title)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />`
+            ? `<img src="${st.photo}" alt="${escapeHTML(st.title)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />`
             : `<div class="w-full h-full flex flex-col items-center justify-center p-3 text-center gap-1.5">
                 ${MINIMAL_CAMERA_SVG}
                 <span class="text-[11px] font-extrabold text-slate-500 edit-only">Unggah Foto Tahap ${num}</span>
@@ -4016,7 +4016,7 @@
           const isDim = highlightedBkPillarId && highlightedBkPillarId !== p.id;
           const photo = p.photo || (isApex ? appState.settings.avatar : '');
           const inner = photo
-            ? `<img src="${photo}" alt="${escapeHTML(p.name)}" class="w-full h-full object-cover object-top rounded-[16px] bg-white" />`
+            ? `<img src="${photo}" alt="${escapeHTML(p.name)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover object-top rounded-[16px] bg-white" />`
             : `<div class="w-full h-full rounded-[16px] bg-gradient-to-br from-sky-50 to-emerald-100 flex items-center justify-center font-display font-bold text-2xl text-sky-800">${escapeHTML(getInitials(p.name))}</div>`;
           const pClick = photo && presentationMode
             ? `previewRawPhoto('${escapeHTML(p.name)}','${escapeHTML(p.subtitle)}','${photo}')`
@@ -4381,7 +4381,7 @@
       grid.innerHTML = items.map(ev => {
         const step = bk.steps.find(s => s.id === ev.stepId);
         let prev = '';
-        if (ev.type === 'image' && ev.dataUrl) prev = `<img src="${ev.dataUrl}" alt="${escapeHTML(ev.title)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />`;
+        if (ev.type === 'image' && ev.dataUrl) prev = `<img src="${ev.dataUrl}" alt="${escapeHTML(ev.title)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />`;
         else if (ev.type === 'pdf') prev = `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-orange-50 text-rose-700 p-4 text-center"><span class="text-4xl mb-1.5">📄</span><span class="text-xs font-extrabold uppercase">Dokumen PDF BK</span><span class="text-[11px] text-slate-600 mt-1 line-clamp-1">${escapeHTML(ev.fileName || 'Dokumen')}</span></div>`;
         else prev = `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-sky-50 to-emerald-50 text-sky-700 p-4 text-center"><span class="text-4xl mb-1.5">🔗</span><span class="text-xs font-extrabold uppercase">Tautan Arsip BK</span><span class="text-[11px] text-slate-600 mt-1 line-clamp-1">${escapeHTML(ev.url || '')}</span></div>`;
 
@@ -4445,7 +4445,7 @@
         const pctL = sum ? Math.round((l / sum) * 100) : 0;
         const pctP = sum ? 100 - pctL : 0;
         const photoHTML = cls.photo
-          ? `<img src="${cls.photo}" alt="${escapeHTML(cls.wali)}" class="w-full h-full object-cover object-top rounded-[18px] bg-white" />`
+          ? `<img src="${cls.photo}" alt="${escapeHTML(cls.wali)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover object-top rounded-[18px] bg-white" />`
           : `<div class="w-full h-full rounded-[18px] bg-gradient-to-br from-sky-50 to-emerald-100 flex flex-col items-center justify-center p-2 text-center">
               <span class="font-display font-bold text-2xl text-sky-800">${escapeHTML(getInitials(cls.wali))}</span>
               <span class="text-[9px] font-extrabold text-slate-500 mt-1 edit-only">Klik Foto</span>
@@ -4636,7 +4636,7 @@
         } else {
           achGrid.innerHTML = items.map(a => {
             const imgHTML = a.photo
-              ? `<img src="${a.photo}" alt="${escapeHTML(a.name)}" class="w-full h-full object-cover object-top" />`
+              ? `<img src="${a.photo}" alt="${escapeHTML(a.name)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover object-top" />`
               : `<div class="w-full h-full flex flex-col items-center justify-center p-4 text-center gap-1">${MINIMAL_CAMERA_SVG}<span class="text-[10px] font-extrabold text-slate-500 edit-only">Unggah Foto Siswa</span></div>`;
             const cClick = a.photo && presentationMode
               ? `previewRawPhoto('${escapeHTML(a.name)}','${escapeHTML(a.title)}','${a.photo}')`
@@ -4668,7 +4668,7 @@
       if (eksGrid) {
         eksGrid.innerHTML = appState.ekskul.map(ex => {
           const imgHTML = ex.photo
-            ? `<img src="${ex.photo}" alt="${escapeHTML(ex.name)}" class="w-full h-full object-cover transition duration-500 hover:scale-105" />`
+            ? `<img src="${ex.photo}" alt="${escapeHTML(ex.name)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover transition duration-500 hover:scale-105" />`
             : `<div class="w-full h-full flex flex-col items-center justify-center p-3 text-center gap-1">${MINIMAL_CAMERA_SVG}<span class="text-[10px] font-extrabold text-slate-500 edit-only">Unggah Foto ${escapeHTML(ex.name)}</span></div>`;
           const eClick = ex.photo && presentationMode
             ? `previewRawPhoto('${escapeHTML(ex.name)}','Ekstrakurikuler SMAS Nusantara','${ex.photo}')`
@@ -4838,14 +4838,14 @@
       grid.innerHTML = appState.routines.map(rt => {
         const isToday = rt.dayIndex === todayIdx;
         const uniformImg = rt.uniformPhoto
-          ? `<img src="${rt.uniformPhoto}" alt="Seragam ${escapeHTML(rt.day)}" class="w-full h-full object-cover object-top" />`
+          ? `<img src="${rt.uniformPhoto}" alt="Seragam ${escapeHTML(rt.day)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover object-top" />`
           : `<div class="w-full h-full flex flex-col items-center justify-center p-3 text-center gap-1.5">
               ${MINIMAL_CAMERA_SVG}
               <span class="text-[11px] font-extrabold text-slate-600 edit-only">Unggah Foto Seragam</span>
               <span class="text-[10px] font-semibold text-slate-400 edit-only">Rasio potret 3:4</span>
             </div>`;
         const habitImg = rt.habitPhoto
-          ? `<img src="${rt.habitPhoto}" alt="Pembiasaan ${escapeHTML(rt.day)}" class="w-full h-full object-cover" />`
+          ? `<img src="${rt.habitPhoto}" alt="Pembiasaan ${escapeHTML(rt.day)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover" />`
           : `<div class="w-full h-full flex flex-col items-center justify-center p-2 text-center gap-1">
               ${MINIMAL_CAMERA_SVG}
               <span class="text-[10px] font-extrabold text-slate-600 edit-only">Foto Pembiasaan</span>
@@ -5257,7 +5257,7 @@
       grid.innerHTML = items.map(ev => {
         const prog = appState.programs.find(p => p.id === ev.programId);
         let prev = '';
-        if (ev.type === 'image' && ev.dataUrl) prev = `<img src="${ev.dataUrl}" alt="${escapeHTML(ev.title)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />`;
+        if (ev.type === 'image' && ev.dataUrl) prev = `<img src="${ev.dataUrl}" alt="${escapeHTML(ev.title)}" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" />`;
         else if (ev.type === 'pdf') prev = `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-orange-50 text-rose-700 p-4 text-center"><span class="text-4xl mb-1.5">📄</span><span class="text-xs font-extrabold uppercase">Dokumen PDF</span><span class="text-[11px] text-slate-600 mt-1 line-clamp-1">${escapeHTML(ev.fileName || '')}</span></div>`;
         else prev = `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-sky-50 to-emerald-50 text-sky-700 p-4 text-center"><span class="text-4xl mb-1.5">🔗</span><span class="text-xs font-extrabold uppercase">Tautan Online</span><span class="text-[11px] text-slate-600 mt-1 line-clamp-1">${escapeHTML(ev.url || '')}</span></div>`;
 
