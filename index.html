@@ -2642,7 +2642,32 @@
     let cloudSavePending = false;
     const storageUrlToMarker = new Map();
     const storageMarkerToUrl = new Map();
+    const storageMarkerPending = new Map();
+    const storageResolveQueue = [];
+    let storageResolveActive = 0;
+    const STORAGE_RESOLVE_CONCURRENCY = 6;
     const uploadedDataUrlToMarker = new Map();
+
+    function runStorageResolve(task) {
+      return new Promise((resolve, reject) => {
+        storageResolveQueue.push({ task, resolve, reject });
+        processStorageResolveQueue();
+      });
+    }
+
+    function processStorageResolveQueue() {
+      while (storageResolveActive < STORAGE_RESOLVE_CONCURRENCY && storageResolveQueue.length) {
+        const job = storageResolveQueue.shift();
+        storageResolveActive++;
+        Promise.resolve()
+          .then(job.task)
+          .then(job.resolve, job.reject)
+          .finally(() => {
+            storageResolveActive--;
+            processStorageResolveQueue();
+          });
+      }
+    }
     const PORTAL_STORAGE_BUCKET = 'portal-kesiswaan-assets';
     const PUBLIC_AVATAR_BUCKET = 'portal-kesiswaan-public';
     const PUBLIC_AVATAR_PATH = 'profile/avatar.jpg';
@@ -2659,12 +2684,21 @@
 
     async function resolveStorageMarker(marker) {
       if (storageMarkerToUrl.has(marker)) return storageMarkerToUrl.get(marker);
-      const path = getStoragePath(marker);
-      const result = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET).createSignedUrl(path, 604800);
-      if (result.error) throw result.error;
-      storageMarkerToUrl.set(marker, result.data.signedUrl);
-      storageUrlToMarker.set(result.data.signedUrl, marker);
-      return result.data.signedUrl;
+      if (storageMarkerPending.has(marker)) return storageMarkerPending.get(marker);
+      const pending = runStorageResolve(async () => {
+        const path = getStoragePath(marker);
+        const result = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET).createSignedUrl(path, 604800);
+        if (result.error) throw result.error;
+        storageMarkerToUrl.set(marker, result.data.signedUrl);
+        storageUrlToMarker.set(result.data.signedUrl, marker);
+        return result.data.signedUrl;
+      });
+      storageMarkerPending.set(marker, pending);
+      try {
+        return await pending;
+      } finally {
+        storageMarkerPending.delete(marker);
+      }
     }
 
     async function uploadPublicAvatar(source) {
@@ -2721,16 +2755,16 @@
         return value;
       }
       if (Array.isArray(value)) {
-        const result = [];
-        for (const item of value) result.push(await transformStorageValues(item, mode));
-        return result;
+        return await Promise.all(value.map(item => transformStorageValues(item, mode)));
       }
       if (value && typeof value === 'object') {
-        const result = {};
-        for (const [key, item] of Object.entries(value)) {
-          result[key] = await transformStorageValues(item, mode);
-        }
-        return result;
+        const entries = await Promise.all(
+          Object.entries(value).map(async ([key, item]) => [
+            key,
+            await transformStorageValues(item, mode)
+          ])
+        );
+        return Object.fromEntries(entries);
       }
       return value;
     }
