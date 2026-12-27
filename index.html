@@ -5498,26 +5498,41 @@
       }
     }
 
-    async function loadCloudArchives() {
+    let cloudArchiveOffset = 0;
+    let cloudArchiveLoading = false;
+    const CLOUD_ARCHIVE_PAGE_SIZE = 50;
+
+    async function loadCloudArchives(loadOlder = false) {
       const list = document.getElementById('cloud-archive-list');
-      if (!list) return;
+      if (!list || cloudArchiveLoading) return;
       if (!cloudSyncReady || !supabaseClient) {
         list.innerHTML = '<p class="text-[11px] text-amber-700">Login admin diperlukan untuk melihat arsip online.</p>';
         return;
       }
-      list.innerHTML = '<p class="text-[11px] text-slate-500">Memuat daftar arsip...</p>';
+      if (!loadOlder) {
+        cloudArchiveOffset = 0;
+        list.innerHTML = '<p class="text-[11px] text-slate-500">Memuat daftar arsip...</p>';
+      } else {
+        list.querySelector('#cloud-archive-load-more')?.remove();
+      }
+      cloudArchiveLoading = true;
       try {
         const { data, error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET)
-          .list('archives', { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
+          .list('archives', {
+            limit: CLOUD_ARCHIVE_PAGE_SIZE,
+            offset: cloudArchiveOffset,
+            sortBy: { column: 'created_at', order: 'desc' }
+          });
         if (error) throw error;
-        const files = (data || []).filter(item => item.name && /^[a-zA-Z0-9_-]+\.json$/.test(item.name));
-        if (!files.length) {
+        const items = data || [];
+        const files = items.filter(item => item.name && /^[a-zA-Z0-9_-]+\.json$/.test(item.name));
+        cloudArchiveOffset += items.length;
+        if (!loadOlder && !files.length && items.length === 0) {
           list.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada arsip online.</p>';
           return;
         }
-        list.innerHTML = files.map(item => {
+        const cardsHtml = files.map(item => {
           const safeName = escapeHTML(item.name);
-          const safePath = getCloudArchivePath(item.name);
           const dateLabel = formatArchiveDate(item.created_at || item.updated_at);
           return `<div class="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div class="min-w-0"><p class="text-xs font-extrabold text-slate-800 break-all">${safeName}</p><p class="text-[10px] text-slate-500 mt-1">${escapeHTML(dateLabel)}</p></div>
@@ -5527,9 +5542,26 @@
             </div>
           </div>`;
         }).join('');
+        if (cardsHtml) {
+          if (loadOlder) list.insertAdjacentHTML('beforeend', cardsHtml);
+          else list.innerHTML = cardsHtml;
+        } else if (!loadOlder) {
+          list.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada arsip online.</p>';
+        }
+        if (items.length === CLOUD_ARCHIVE_PAGE_SIZE) {
+          list.insertAdjacentHTML('beforeend', '<button id="cloud-archive-load-more" type="button" onclick="loadCloudArchives(true)" class="w-full rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-extrabold text-sky-700">Muat Arsip Lebih Lama</button>');
+        } else if (loadOlder && !cardsHtml) {
+          list.insertAdjacentHTML('beforeend', '<p class="text-[11px] text-slate-500">Tidak ada arsip lebih lama lagi.</p>');
+        }
       } catch (err) {
         console.error('Daftar arsip gagal dimuat:', err);
-        list.innerHTML = '<p class="text-[11px] text-rose-600">Daftar arsip tidak dapat dimuat. Periksa koneksi dan izin penyimpanan.</p>';
+        if (loadOlder) {
+          list.insertAdjacentHTML('beforeend', '<p class="text-[11px] text-rose-600">Arsip berikutnya gagal dimuat. Silakan coba lagi.</p>');
+        } else {
+          list.innerHTML = '<p class="text-[11px] text-rose-600">Daftar arsip tidak dapat dimuat. Periksa koneksi dan izin penyimpanan.</p>';
+        }
+      } finally {
+        cloudArchiveLoading = false;
       }
     }
 
