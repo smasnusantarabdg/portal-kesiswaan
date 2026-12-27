@@ -5545,12 +5545,15 @@
           list.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada arsip online.</p>';
           return;
         }
-        const cardsHtml = files.map(item => {
+        const cardsHtml = files.map((item, index) => {
           const safeName = escapeHTML(item.name);
           const dateLabel = formatArchiveDate(item.created_at || item.updated_at);
           const sizeLabel = formatArchiveSize(item.metadata?.size);
+          const newestLabel = !loadOlder && index === 0
+            ? '<span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-[9px] font-extrabold tracking-wide">TERBARU</span>'
+            : '';
           return `<div class="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div class="min-w-0"><p class="text-xs font-extrabold text-slate-800 break-all">${safeName}</p><p class="text-[10px] text-slate-500 mt-1">Dibuat: ${escapeHTML(dateLabel)} <span class="mx-1">•</span> Ukuran: ${escapeHTML(sizeLabel)}</p></div>
+            <div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><p class="text-xs font-extrabold text-slate-800 break-all">${safeName}</p>${newestLabel}</div><p class="text-[10px] text-slate-500 mt-1">Dibuat: ${escapeHTML(dateLabel)} <span class="mx-1">•</span> Ukuran: ${escapeHTML(sizeLabel)}</p></div>
             <div class="flex flex-wrap gap-2 shrink-0">
               <button type="button" onclick="downloadCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold">⬇️ Unduh</button>
               <button type="button" onclick="confirmRestoreCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold text-amber-700">↩ Pulihkan</button>
