@@ -3454,19 +3454,24 @@
     }
 
     function renderAllViews() {
+      const renderers = {
+        dashboard: renderDashboardView,
+        team: renderTeamView,
+        bk: renderBkView,
+        classes: renderClassesView,
+        talents: renderTalentsView,
+        routines: renderRoutinesView,
+        timeline: renderTimelineView,
+        programs: renderProgramsMatrix,
+        gallery: renderGalleryView
+      };
       const safeRun = (label, fn) => {
         try { fn(); } catch (err) { console.error(`Error merender ${label}:`, err); }
       };
+
       ensureBkState();
-      safeRun('dashboard', renderDashboardView);
-      safeRun('team', renderTeamView);
-      safeRun('bk', renderBkView);
-      safeRun('classes', renderClassesView);
-      safeRun('talents', renderTalentsView);
-      safeRun('routines', renderRoutinesView);
-      safeRun('timeline', renderTimelineView);
-      safeRun('programs', renderProgramsMatrix);
-      safeRun('gallery', renderGalleryView);
+      const renderer = renderers[activeTab] || renderDashboardView;
+      safeRun(activeTab, renderer);
       safeRun('evidence-select', populateEvidenceProgramOptions);
 
       setTimeout(() => {
