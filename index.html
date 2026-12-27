@@ -822,6 +822,52 @@
       }
     }
 
+    /* Dropdown kustom Matriks Program dengan panel pilihan yang dapat digulir */
+    .program-filter-wrap { position: relative; min-width: 0; width: 100%; }
+    .program-filter-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .program-filter-trigger {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; min-height: 44px; padding: 10px 14px;
+      border: 2px solid #e0f2fe; border-radius: 16px; background: #fff;
+      color: #1e293b; font-size: 12px; font-weight: 800; text-align: left;
+      box-shadow: 0 3px 0 rgba(14,116,144,.10), 0 7px 16px rgba(15,23,42,.055);
+      transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+    }
+    .program-filter-trigger:hover, .program-filter-wrap.is-open .program-filter-trigger {
+      border-color: #7dd3fc; box-shadow: 0 4px 0 rgba(14,116,144,.12), 0 10px 20px rgba(14,116,144,.10);
+      transform: translateY(-1px);
+    }
+    .program-filter-chevron { flex: 0 0 auto; color: #0284c7; transition: transform 180ms ease; }
+    .program-filter-wrap.is-open .program-filter-chevron { transform: rotate(180deg); }
+    .program-filter-menu {
+      position: absolute; z-index: 80; top: calc(100% + 8px); left: 0; right: 0;
+      max-height: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none;
+      padding: 0 6px; border: 1px solid rgba(125,211,252,0);
+      border-radius: 16px; background: rgba(255,255,255,.98);
+      box-shadow: 0 14px 30px rgba(15,23,42,.16), 0 4px 0 rgba(14,116,144,.10);
+      transform: translateY(-6px) scale(.985); transform-origin: top center;
+      transition: max-height 220ms ease, opacity 180ms ease, transform 180ms ease, padding 180ms ease, border-color 180ms ease;
+      overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth;
+      scrollbar-width: thin; scrollbar-color: #7dd3fc #f0f9ff;
+    }
+    .program-filter-wrap.is-open .program-filter-menu {
+      max-height: 190px; opacity: 1; visibility: visible; pointer-events: auto;
+      padding: 6px; border-color: rgba(125,211,252,.75); transform: translateY(0) scale(1);
+    }
+    .program-filter-option {
+      display: flex; align-items: center; width: 100%; min-height: 38px;
+      padding: 9px 11px; border: 0; border-radius: 10px; background: transparent;
+      color: #334155; font-size: 12px; font-weight: 800; text-align: left;
+      transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+    }
+    .program-filter-option:hover, .program-filter-option:focus-visible {
+      outline: none; background: #f0f9ff; color: #0369a1; transform: translateX(2px);
+    }
+    .program-filter-option.is-selected { background: linear-gradient(135deg,#e0f2fe,#f0f9ff); color: #0369a1; }
+    @media (prefers-reduced-motion: reduce) {
+      .program-filter-trigger, .program-filter-chevron, .program-filter-menu, .program-filter-option { transition: none !important; }
+    }
+
     /* Dropdown filter Matriks Program: polished 3D surface */
     .program-filter-select {
       min-width: 0;
@@ -1626,31 +1672,26 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             <input type="search" id="filter-search" oninput="renderProgramsMatrix()" placeholder="🔍 Cari nama program / PJ..."
               class="px-4 py-2.5 rounded-2xl bg-white border-2 border-sky-100 focus:border-sky-400 text-xs font-bold text-slate-800 outline-none" />
-            <select id="filter-status" onchange="renderProgramsMatrix()" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-sky-100 text-xs font-bold text-slate-800 outline-none program-filter-select">
-              <option value="ALL">Semua Status</option>
-              <option value="terlaksana">Sudah Terlaksana</option>
-              <option value="berjalan">Sedang Berjalan</option>
-              <option value="akan_berjalan">Akan Berjalan</option>
-              <option value="direncanakan">Direncanakan</option>
-            </select>
-            <select id="filter-frequency" onchange="renderProgramsMatrix()" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-sky-100 text-xs font-bold text-slate-800 outline-none program-filter-select">
-              <option value="ALL">Semua Frekuensi</option>
-              <option value="Harian">Harian</option>
-              <option value="Mingguan">Mingguan</option>
-              <option value="Bulanan">Bulanan</option>
-              <option value="Semester">Semester</option>
-              <option value="Tahunan">Tahunan</option>
-            </select>
-            <select id="filter-scope" onchange="renderProgramsMatrix()" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-sky-100 text-xs font-bold text-slate-800 outline-none program-filter-select">
-              <option value="ALL">Semua Jangka</option>
-              <option value="Jangka Pendek">Jangka Pendek</option>
-              <option value="Jangka Panjang">Jangka Panjang</option>
-            </select>
-            <select id="filter-category" onchange="renderProgramsMatrix()" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-sky-100 text-xs font-bold text-slate-800 outline-none program-filter-select">
-              <option value="ALL">Semua Kategori</option>
-              <option value="Program Kerja">Program Kerja</option>
-              <option value="Hari Besar">Hari Besar</option>
-            </select>
+            <div class="program-filter-wrap" data-filter-id="filter-status">
+              <select id="filter-status" class="program-filter-native" tabindex="-1" aria-hidden="true">
+                <option value="ALL">Semua Status</option><option value="terlaksana">Sudah Terlaksana</option><option value="berjalan">Sedang Berjalan</option><option value="akan_berjalan">Akan Berjalan</option><option value="direncanakan">Direncanakan</option>
+              </select>
+            </div>
+            <div class="program-filter-wrap" data-filter-id="filter-frequency">
+              <select id="filter-frequency" class="program-filter-native" tabindex="-1" aria-hidden="true">
+                <option value="ALL">Semua Frekuensi</option><option value="Harian">Harian</option><option value="Mingguan">Mingguan</option><option value="Bulanan">Bulanan</option><option value="Semester">Semester</option><option value="Tahunan">Tahunan</option>
+              </select>
+            </div>
+            <div class="program-filter-wrap" data-filter-id="filter-scope">
+              <select id="filter-scope" class="program-filter-native" tabindex="-1" aria-hidden="true">
+                <option value="ALL">Semua Jangka</option><option value="Jangka Pendek">Jangka Pendek</option><option value="Jangka Panjang">Jangka Panjang</option>
+              </select>
+            </div>
+            <div class="program-filter-wrap" data-filter-id="filter-category">
+              <select id="filter-category" class="program-filter-native" tabindex="-1" aria-hidden="true">
+                <option value="ALL">Semua Kategori</option><option value="Program Kerja">Program Kerja</option><option value="Hari Besar">Hari Besar</option>
+              </select>
+            </div>
           </div>
           <div class="flex items-center justify-between text-xs font-bold text-slate-500">
             <span id="programs-count-label">Menampilkan 0 program</span>
@@ -5194,12 +5235,91 @@
         </div>`;
     }
 
+    function closeProgramFilterDropdowns(except = null) {
+      document.querySelectorAll('.program-filter-wrap.is-open').forEach(wrap => {
+        if (wrap === except) return;
+        wrap.classList.remove('is-open');
+        const trigger = wrap.querySelector('.program-filter-trigger');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      });
+    }
+
+    function syncProgramFilterDropdowns() {
+      document.querySelectorAll('.program-filter-wrap').forEach(wrap => {
+        const select = wrap.querySelector('.program-filter-native');
+        const trigger = wrap.querySelector('.program-filter-trigger');
+        if (!select || !trigger) return;
+        const selected = select.options[select.selectedIndex];
+        const label = trigger.querySelector('.program-filter-label');
+        if (label && selected) label.textContent = selected.textContent;
+        wrap.querySelectorAll('.program-filter-option').forEach(option => {
+          const active = option.dataset.value === select.value;
+          option.classList.toggle('is-selected', active);
+          option.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+      });
+    }
+
+    function initProgramFilterDropdowns() {
+      document.querySelectorAll('.program-filter-wrap').forEach(wrap => {
+        if (wrap.dataset.dropdownReady === '1') return;
+        const select = wrap.querySelector('.program-filter-native');
+        if (!select) return;
+        wrap.dataset.dropdownReady = '1';
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'program-filter-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.innerHTML = '<span class="program-filter-label"></span><svg class="program-filter-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        const menu = document.createElement('div');
+        menu.className = 'program-filter-menu';
+        menu.setAttribute('role', 'listbox');
+        menu.setAttribute('aria-label', 'Pilihan filter');
+        Array.from(select.options).forEach(option => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'program-filter-option';
+          item.textContent = option.textContent;
+          item.dataset.value = option.value;
+          item.setAttribute('role', 'option');
+          item.addEventListener('click', () => {
+            select.value = option.value;
+            closeProgramFilterDropdowns();
+            syncProgramFilterDropdowns();
+            renderProgramsMatrix();
+            trigger.focus({ preventScroll: true });
+          });
+          menu.appendChild(item);
+        });
+        trigger.addEventListener('click', () => {
+          const opening = !wrap.classList.contains('is-open');
+          closeProgramFilterDropdowns(wrap);
+          wrap.classList.toggle('is-open', opening);
+          trigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        });
+        wrap.appendChild(trigger);
+        wrap.appendChild(menu);
+      });
+      syncProgramFilterDropdowns();
+      if (!document.documentElement.dataset.programFilterOutsideBound) {
+        document.documentElement.dataset.programFilterOutsideBound = '1';
+        document.addEventListener('click', event => {
+          if (!event.target.closest('.program-filter-wrap')) closeProgramFilterDropdowns();
+        });
+        document.addEventListener('keydown', event => {
+          if (event.key === 'Escape') closeProgramFilterDropdowns();
+        });
+      }
+    }
+
     function resetProgramFilters() {
       document.getElementById('filter-search').value = '';
       document.getElementById('filter-status').value = 'ALL';
       document.getElementById('filter-frequency').value = 'ALL';
       document.getElementById('filter-scope').value = 'ALL';
       document.getElementById('filter-category').value = 'ALL';
+      syncProgramFilterDropdowns();
       renderProgramsMatrix();
     }
 
@@ -6009,6 +6129,7 @@
       try {
         ensureBkState();
         initCinemaStage();
+        initProgramFilterDropdowns();
         applyBrandingAndTheme();
       } catch (err) {
         console.error('Error inisialisasi portal:', err);
