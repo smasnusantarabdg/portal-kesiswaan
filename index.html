@@ -5593,28 +5593,71 @@
       );
     }
 
+    function validateCloudArchive(archive) {
+      const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+      if (!isObject(archive) || archive.format !== 'portal-kesiswaan-archive' || archive.version !== 1) {
+        throw new Error('Format atau versi arsip tidak dikenali.');
+      }
+      if (!archive.createdAt || Number.isNaN(new Date(archive.createdAt).getTime())) {
+        throw new Error('Tanggal pembuatan arsip tidak valid.');
+      }
+      const state = archive.state;
+      if (!isObject(state)) throw new Error('Isi data arsip tidak ditemukan.');
+      if (!isObject(state.settings) || !isObject(state.narrative)) {
+        throw new Error('Bagian pengaturan atau narasi arsip tidak lengkap.');
+      }
+      const arrayKeys = ['classes', 'achievements', 'ekskul', 'routines', 'team', 'programs', 'evidence'];
+      for (const key of arrayKeys) {
+        if (!Array.isArray(state[key])) throw new Error('Bagian data "' + key + '" rusak atau tidak lengkap.');
+      }
+      for (const key of ['classes', 'ekskul', 'routines', 'team', 'programs']) {
+        if (state[key].length === 0) throw new Error('Bagian data "' + key + '" kosong. Arsip tidak dipulihkan demi keamanan.');
+      }
+      for (const key of arrayKeys) {
+        if (state[key].some(item => !isObject(item))) {
+          throw new Error('Terdapat entri yang tidak valid pada bagian "' + key + '".');
+        }
+      }
+      if (!isObject(state.bk) || !isObject(state.bk.profile) ||
+          !Array.isArray(state.bk.steps) || !Array.isArray(state.bk.pillars) ||
+          !Array.isArray(state.bk.evidences)) {
+        throw new Error('Bagian data BK tidak lengkap atau rusak.');
+      }
+      return true;
+    }
+
     async function restoreCloudArchive(fileName) {
       if (!cloudSyncReady || !supabaseClient) {
         showToast('Login admin diperlukan untuk memulihkan arsip.');
         return;
       }
+      const previousState = appState;
       try {
         showToast('Mengunduh dan memeriksa arsip...');
         const path = getCloudArchivePath(fileName);
         const { data, error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET).download(path);
         if (error) throw error;
         const archive = JSON.parse(await data.text());
-        if (!archive || archive.format !== 'portal-kesiswaan-archive' || !archive.state || typeof archive.state !== 'object') {
-          throw new Error('Format arsip tidak dikenali atau tidak lengkap.');
+        validateCloudArchive(archive);
+        const restoredState = mergeWithDefaults(archive.state);
+        appState = restoredState;
+        const saved = await saveCloudState();
+        if (!saved) {
+          appState = previousState;
+          applyBrandingAndTheme();
+          renderAllViews();
+          throw new Error('Data aktif tidak berubah karena penyimpanan online gagal. Silakan coba lagi.');
         }
-        appState = mergeWithDefaults(archive.state);
         applyBrandingAndTheme();
         renderAllViews();
-        const saved = await saveCloudState();
-        if (!saved) throw new Error('Arsip sudah dibaca, tetapi belum berhasil disimpan sebagai data aktif online.');
         closeModal('modal-settings');
         showToast('Arsip berhasil dipulihkan. Data aktif portal sudah diperbarui.');
       } catch (err) {
+        if (appState !== previousState) {
+          appState = previousState;
+          applyBrandingAndTheme();
+          renderAllViews();
+        }
         console.error('Pemulihan arsip gagal:', err);
         showToast('Pemulihan arsip gagal: ' + (err.message || 'Periksa koneksi.'));
       }
