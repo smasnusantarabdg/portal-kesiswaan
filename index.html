@@ -5465,6 +5465,20 @@
       return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
     }
 
+    function formatArchiveSize(value) {
+      const bytes = Number(value);
+      if (!Number.isFinite(bytes) || bytes < 0) return 'Ukuran tidak tersedia';
+      if (bytes < 1024) return bytes + ' B';
+      const units = ['KB', 'MB', 'GB', 'TB'];
+      let size = bytes / 1024;
+      let unitIndex = 0;
+      while (size >= 1024 && unitIndex < units.length - 1) {
+        size /= 1024;
+        unitIndex++;
+      }
+      return size.toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' ' + units[unitIndex];
+    }
+
     async function createCloudArchive() {
       if (!cloudSyncReady || !supabaseClient) {
         showToast('Login admin diperlukan sebelum membuat arsip online.');
@@ -5534,8 +5548,9 @@
         const cardsHtml = files.map(item => {
           const safeName = escapeHTML(item.name);
           const dateLabel = formatArchiveDate(item.created_at || item.updated_at);
+          const sizeLabel = formatArchiveSize(item.metadata?.size);
           return `<div class="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div class="min-w-0"><p class="text-xs font-extrabold text-slate-800 break-all">${safeName}</p><p class="text-[10px] text-slate-500 mt-1">${escapeHTML(dateLabel)}</p></div>
+            <div class="min-w-0"><p class="text-xs font-extrabold text-slate-800 break-all">${safeName}</p><p class="text-[10px] text-slate-500 mt-1">Dibuat: ${escapeHTML(dateLabel)} <span class="mx-1">•</span> Ukuran: ${escapeHTML(sizeLabel)}</p></div>
             <div class="flex flex-wrap gap-2 shrink-0">
               <button type="button" onclick="downloadCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold">⬇️ Unduh</button>
               <button type="button" onclick="confirmRestoreCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold text-amber-700">↩ Pulihkan</button>
