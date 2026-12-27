@@ -1902,6 +1902,10 @@
             <h5 class="text-sm font-extrabold text-slate-800">Arsip Online Portal</h5>
             <p class="text-[11px] text-slate-600 mt-1">Simpan titik arsip secara manual ke penyimpanan online. Arsip dapat diunduh atau dipulihkan kembali.</p>
           </div>
+          <div id="cloud-archive-reminder" class="rounded-xl border border-slate-200 bg-white/80 p-3">
+            <p class="text-[11px] font-bold text-slate-600">Pengingat backup berkala</p>
+            <p class="text-[11px] text-slate-500 mt-1">Tekan "Lihat Arsip" untuk memeriksa jadwal backup terakhir.</p>
+          </div>
           <input id="cloud-archive-note" type="text" maxlength="100" placeholder="Keterangan arsip (contoh: Akhir Semester Ganjil)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sky-200 text-xs font-semibold outline-none" />
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="createCloudArchive()" class="btn-3d-emerald px-4 py-2.5 text-xs font-extrabold">☁️ Simpan Arsip Online</button>
@@ -5465,6 +5469,29 @@
       return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
     }
 
+    function updateCloudArchiveReminder(latestArchive) {
+      const panel = document.getElementById('cloud-archive-reminder');
+      if (!panel) return;
+      if (!latestArchive) {
+        panel.className = 'rounded-xl border border-slate-200 bg-white/80 p-3';
+        panel.innerHTML = '<p class="text-[11px] font-bold text-slate-700">Pengingat backup berkala</p><p class="text-[11px] text-slate-500 mt-1">Belum ada arsip online. Buat arsip pertama untuk melindungi data portal.</p>';
+        return;
+      }
+      const rawDate = latestArchive.created_at || latestArchive.updated_at;
+      const timestamp = new Date(rawDate).getTime();
+      const dateLabel = formatArchiveDate(rawDate);
+      if (!Number.isFinite(timestamp)) {
+        panel.className = 'rounded-xl border border-slate-200 bg-white/80 p-3';
+        panel.innerHTML = '<p class="text-[11px] font-bold text-slate-700">Pengingat backup berkala</p><p class="text-[11px] text-slate-500 mt-1">Backup terakhir: ' + escapeHTML(dateLabel) + '. Tanggal belum dapat dihitung untuk pengingat 7 hari.</p>';
+        return;
+      }
+      const overdue = Date.now() - timestamp >= 7 * 24 * 60 * 60 * 1000;
+      panel.className = overdue
+        ? 'rounded-xl border border-amber-200 bg-amber-50 p-3'
+        : 'rounded-xl border border-emerald-200 bg-emerald-50/70 p-3';
+      panel.innerHTML = '<p class="text-[11px] font-bold ' + (overdue ? 'text-amber-800' : 'text-emerald-800') + '">Pengingat backup berkala</p><p class="text-[11px] ' + (overdue ? 'text-amber-700' : 'text-emerald-700') + ' mt-1">Backup terakhir: <strong>' + escapeHTML(dateLabel) + '</strong>.</p><p class="text-[11px] ' + (overdue ? 'text-amber-700' : 'text-emerald-700') + ' mt-1">' + (overdue ? 'Sudah 7 hari atau lebih. Disarankan membuat arsip baru.' : 'Backup masih dalam rentang 7 hari. Periksa kembali secara berkala.') + '</p>';
+    }
+
     function formatArchiveSize(value) {
       const bytes = Number(value);
       if (!Number.isFinite(bytes) || bytes < 0) return 'Ukuran tidak tersedia';
@@ -5540,6 +5567,7 @@
         if (error) throw error;
         const items = data || [];
         const files = items.filter(item => item.name && /^[a-zA-Z0-9_-]+\.json$/.test(item.name));
+        if (!loadOlder) updateCloudArchiveReminder(files[0] || null);
         cloudArchiveOffset += items.length;
         if (!loadOlder && !files.length && items.length === 0) {
           list.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada arsip online.</p>';
