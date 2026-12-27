@@ -1902,6 +1902,10 @@
             <h5 class="text-sm font-extrabold text-slate-800">Arsip Online Portal</h5>
             <p class="text-[11px] text-slate-600 mt-1">Simpan titik arsip secara manual ke penyimpanan online. Arsip dapat diunduh atau dipulihkan kembali.</p>
           </div>
+          <div id="cloud-archive-health" class="rounded-xl border border-slate-200 bg-white/80 p-3" role="status" aria-live="polite">
+            <p class="text-[11px] font-bold text-slate-700">Kesehatan arsip online</p>
+            <p class="text-[11px] text-slate-500 mt-1">Status akan diperiksa saat daftar arsip dimuat.</p>
+          </div>
           <div id="cloud-archive-reminder" class="rounded-xl border border-slate-200 bg-white/80 p-3">
             <p class="text-[11px] font-bold text-slate-600">Pengingat backup berkala</p>
             <p class="text-[11px] text-slate-500 mt-1">Tekan "Lihat Arsip" untuk memeriksa jadwal backup terakhir.</p>
@@ -5469,6 +5473,51 @@
       return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
     }
 
+    function updateCloudArchiveHealth(status, count = 0) {
+      const panel = document.getElementById('cloud-archive-health');
+      if (!panel) return;
+      const states = {
+        checking: {
+          className: 'rounded-xl border border-sky-200 bg-sky-50/80 p-3',
+          titleClass: 'text-sky-800',
+          textClass: 'text-sky-700',
+          title: 'Memeriksa arsip online',
+          message: 'Menghubungi penyimpanan online dan memuat daftar arsip...'
+        },
+        ready: {
+          className: 'rounded-xl border border-emerald-200 bg-emerald-50/70 p-3',
+          titleClass: 'text-emerald-800',
+          textClass: 'text-emerald-700',
+          title: 'Penyimpanan arsip terhubung',
+          message: 'Daftar arsip berhasil dimuat. ' + count + ' arsip ditemukan pada halaman ini.'
+        },
+        empty: {
+          className: 'rounded-xl border border-slate-200 bg-white/80 p-3',
+          titleClass: 'text-slate-700',
+          textClass: 'text-slate-500',
+          title: 'Penyimpanan arsip terhubung',
+          message: 'Pemeriksaan berhasil, tetapi belum ada arsip online.'
+        },
+        error: {
+          className: 'rounded-xl border border-rose-200 bg-rose-50 p-3',
+          titleClass: 'text-rose-800',
+          textClass: 'text-rose-700',
+          title: 'Arsip online belum dapat diperiksa',
+          message: 'Daftar arsip gagal dimuat. Periksa koneksi internet atau izin penyimpanan, lalu coba lagi.'
+        },
+        login: {
+          className: 'rounded-xl border border-amber-200 bg-amber-50 p-3',
+          titleClass: 'text-amber-800',
+          textClass: 'text-amber-700',
+          title: 'Login admin diperlukan',
+          message: 'Masuk sebagai admin untuk memeriksa kesehatan penyimpanan arsip.'
+        }
+      };
+      const state = states[status] || states.error;
+      panel.className = state.className;
+      panel.innerHTML = '<p class="text-[11px] font-bold ' + state.titleClass + '">' + state.title + '</p><p class="text-[11px] ' + state.textClass + ' mt-1">' + state.message + '</p>';
+    }
+
     function updateCloudArchiveReminder(latestArchive) {
       const panel = document.getElementById('cloud-archive-reminder');
       if (!panel) return;
@@ -5547,10 +5596,12 @@
       const list = document.getElementById('cloud-archive-list');
       if (!list || cloudArchiveLoading) return;
       if (!cloudSyncReady || !supabaseClient) {
+        updateCloudArchiveHealth('login');
         list.innerHTML = '<p class="text-[11px] text-amber-700">Login admin diperlukan untuk melihat arsip online.</p>';
         return;
       }
       if (!loadOlder) {
+        updateCloudArchiveHealth('checking');
         cloudArchiveOffset = 0;
         list.innerHTML = '<p class="text-[11px] text-slate-500">Memuat daftar arsip...</p>';
       } else {
@@ -5567,7 +5618,10 @@
         if (error) throw error;
         const items = data || [];
         const files = items.filter(item => item.name && /^[a-zA-Z0-9_-]+\.json$/.test(item.name));
-        if (!loadOlder) updateCloudArchiveReminder(files[0] || null);
+        if (!loadOlder) {
+          updateCloudArchiveHealth(files.length ? 'ready' : 'empty', files.length);
+          updateCloudArchiveReminder(files[0] || null);
+        }
         cloudArchiveOffset += items.length;
         if (!loadOlder && !files.length && items.length === 0) {
           list.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada arsip online.</p>';
@@ -5604,6 +5658,7 @@
         }
       } catch (err) {
         console.error('Daftar arsip gagal dimuat:', err);
+        if (!loadOlder) updateCloudArchiveHealth('error');
         if (loadOlder) {
           list.insertAdjacentHTML('beforeend', '<p class="text-[11px] text-rose-600">Arsip berikutnya gagal dimuat. Silakan coba lagi.</p>');
         } else {
