@@ -5372,27 +5372,29 @@
         if (isStorageMarker(value)) signedUrl = await resolveStorageMarker(value);
         else if (storageUrlToMarker.has(value)) signedUrl = value;
         if (!signedUrl) return value;
-        const response = await fetch(signedUrl);
-        if (!response.ok) throw new Error('Media dari penyimpanan online tidak dapat diunduh untuk backup.');
-        const blob = await response.blob();
-        return await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error('Gagal menyiapkan media backup.'));
-          reader.readAsDataURL(blob);
+        return await runStorageResolve(async () => {
+          const response = await fetch(signedUrl);
+          if (!response.ok) throw new Error('Media dari penyimpanan online tidak dapat diunduh untuk backup.');
+          const blob = await response.blob();
+          return await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Gagal menyiapkan media backup.'));
+            reader.readAsDataURL(blob);
+          });
         });
       }
       if (Array.isArray(value)) {
-        const result = [];
-        for (const item of value) result.push(await convertStorageToBackupData(item));
-        return result;
+        return await Promise.all(value.map(item => convertStorageToBackupData(item)));
       }
       if (value && typeof value === 'object') {
-        const result = {};
-        for (const [key, item] of Object.entries(value)) {
-          result[key] = await convertStorageToBackupData(item);
-        }
-        return result;
+        const entries = await Promise.all(
+          Object.entries(value).map(async ([key, item]) => [
+            key,
+            await convertStorageToBackupData(item)
+          ])
+        );
+        return Object.fromEntries(entries);
       }
       return value;
     }
