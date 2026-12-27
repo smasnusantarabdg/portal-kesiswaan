@@ -3058,18 +3058,31 @@
         reader.onload = (evt) => {
           const img = new Image();
           img.onload = () => {
+            const maxDimension = Math.max(1, Number(maxWidth) || 1080);
+            const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
             const canvas = document.createElement('canvas');
-            let w = img.width;
-            let h = img.height;
-            if (w > maxWidth) {
-              h = Math.round((h * maxWidth) / w);
-              w = maxWidth;
-            }
             canvas.width = w;
             canvas.height = h;
             const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              showToast('Perangkat tidak dapat memproses gambar.');
+              return;
+            }
             ctx.drawImage(img, 0, 0, w, h);
-            callback(canvas.toDataURL('image/jpeg', quality));
+            canvas.toBlob((blob) => {
+              canvas.width = 1;
+              canvas.height = 1;
+              if (!blob) {
+                showToast('Gagal mengompres gambar. Silakan coba file lain.');
+                return;
+              }
+              const outputReader = new FileReader();
+              outputReader.onload = () => callback(outputReader.result);
+              outputReader.onerror = () => showToast('Gagal menyiapkan hasil kompresi gambar.');
+              outputReader.readAsDataURL(blob);
+            }, 'image/jpeg', quality);
           };
           img.onerror = () => showToast('File gambar tidak dapat dibaca.');
           img.src = evt.target.result;
