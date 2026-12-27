@@ -1897,6 +1897,13 @@
           <button type="button" onclick="document.getElementById('global-backup-input').click()" class="btn-3d-soft px-4 py-2.5 text-xs font-extrabold">⬆️ Muat File Backup (.JSON)</button>
           <button type="button" onclick="confirmResetAllData()" class="btn-3d-soft px-4 py-2.5 text-xs font-extrabold text-rose-600">↻ Reset Data Awal</button>
         </div>
+        <div class="mb-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-3 sm:p-4 space-y-2">
+          <h5 class="text-sm font-extrabold text-slate-800">Status Sinkronisasi Data Portal</h5>
+          <div id="cloud-sync-status" class="rounded-xl border border-slate-200 bg-white/80 p-3" role="status" aria-live="polite">
+            <p class="text-[11px] font-bold text-slate-700">Status sinkronisasi</p>
+            <p class="text-[11px] text-slate-500 mt-1">Status akan diperbarui saat admin terhubung.</p>
+          </div>
+        </div>
         <div class="mt-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-3 sm:p-4 space-y-3">
           <div>
             <h5 class="text-sm font-extrabold text-slate-800">Arsip Online Portal</h5>
@@ -2697,6 +2704,23 @@
     let cloudSaveTimer = null;
     let cloudSaveInProgress = false;
     let cloudSavePending = false;
+    let cloudLastSyncAt = null;
+
+    function updateCloudSyncStatus(status, detail = '') {
+      const panel = document.getElementById('cloud-sync-status');
+      if (!panel) return;
+      const states = {
+        offline: ['border-slate-200 bg-white/80', 'text-slate-700', 'Belum terhubung', 'Login admin diperlukan untuk sinkronisasi data.'],
+        synced: ['border-emerald-200 bg-emerald-50/70', 'text-emerald-800', 'Data tersinkron', 'Perubahan terakhir berhasil disimpan ke penyimpanan online.'],
+        pending: ['border-amber-200 bg-amber-50/80', 'text-amber-800', 'Menunggu sinkronisasi', 'Perubahan tersimpan di browser dan sedang menunggu giliran dikirim ke cloud.'],
+        saving: ['border-sky-200 bg-sky-50/80', 'text-sky-800', 'Sedang menyinkronkan', 'Portal sedang mengirim perubahan data ke penyimpanan online.'],
+        error: ['border-rose-200 bg-rose-50/80', 'text-rose-800', 'Sinkronisasi bermasalah', 'Perubahan terakhir belum dipastikan tersimpan ke cloud. ' + (detail || 'Periksa koneksi dan coba simpan kembali.')]
+      };
+      const state = states[status] || states.offline;
+      const last = cloudLastSyncAt ? 'Terakhir berhasil: ' + new Date(cloudLastSyncAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : 'Belum ada catatan sinkronisasi berhasil pada sesi ini.';
+      panel.className = 'rounded-xl border p-3 ' + state[0];
+      panel.innerHTML = '<p class="text-[11px] font-extrabold ' + state[1] + '">' + state[2] + '</p><p class="text-[11px] mt-1 ' + state[1] + '">' + state[3] + '</p><p class="text-[10px] mt-1 text-slate-500">' + last + '</p>';
+    }
     const storageUrlToMarker = new Map();
     const storageMarkerToUrl = new Map();
     const storageMarkerPending = new Map();
@@ -2877,6 +2901,8 @@
         }
       }
       cloudSyncReady = true;
+      cloudLastSyncAt = new Date().toISOString();
+      updateCloudSyncStatus('synced');
       if (avatarMigrated) {
         const avatarSaved = await saveCloudState();
         if (!avatarSaved) showToast('Foto profil sudah diunggah, tetapi tautannya belum tersimpan ke data portal. Coba simpan ulang.');
@@ -2887,9 +2913,11 @@
       if (!cloudSyncReady || !supabaseClient) return false;
       if (cloudSaveInProgress) {
         cloudSavePending = true;
+        updateCloudSyncStatus('pending');
         return false;
       }
       cloudSaveInProgress = true;
+      updateCloudSyncStatus('saving');
       let succeeded = false;
       try {
         const { data: userData, error: userError } = await supabaseClient.auth.getUser();
@@ -2906,9 +2934,12 @@
           }, { onConflict: 'id' });
         if (error) throw error;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(prepared.canonicalState));
+        cloudLastSyncAt = new Date().toISOString();
         succeeded = true;
+        updateCloudSyncStatus('synced');
       } catch (err) {
         console.error('Sinkronisasi cloud gagal:', err);
+        updateCloudSyncStatus('error', err.message || 'Periksa koneksi internet.');
         showToast('Sinkronisasi online gagal: ' + (err.message || 'Periksa koneksi dan kapasitas penyimpanan.'));
       } finally {
         cloudSaveInProgress = false;
@@ -2924,6 +2955,7 @@
     function scheduleCloudSave() {
       if (!cloudSyncReady) return;
       clearTimeout(cloudSaveTimer);
+      updateCloudSyncStatus('pending');
       cloudSaveTimer = setTimeout(saveCloudState, 1200);
     }
 
@@ -3252,6 +3284,8 @@
         const { error } = await supabaseClient.auth.signOut();
         if (error) console.error('Logout Supabase gagal:', error);
       }
+      cloudSyncReady = false;
+      updateCloudSyncStatus('offline');
       document.getElementById('main-portal').classList.add('hidden');
       const stage = document.getElementById('cinema-stage');
       stage.classList.remove('stage-dismissed');
