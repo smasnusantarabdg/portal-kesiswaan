@@ -5461,17 +5461,22 @@
       }
     });
 
+    let resizeRenderTimer = null;
     window.addEventListener('resize', () => {
-      const main = document.getElementById('main-portal');
-      if (!main || main.classList.contains('hidden')) return;
-      try {
-        if (activeTab === 'dashboard') drawDashboardCharts();
-        else if (activeTab === 'classes') drawClassesChart();
-        else if (activeTab === 'team') drawTeamFlowLines();
-        else if (activeTab === 'bk') drawBkConnectors();
-      } catch (err) {
-        console.error('Error saat resize layar:', err);
-      }
+      if (resizeRenderTimer) clearTimeout(resizeRenderTimer);
+      resizeRenderTimer = setTimeout(() => {
+        resizeRenderTimer = null;
+        const main = document.getElementById('main-portal');
+        if (!main || main.classList.contains('hidden')) return;
+        try {
+          if (activeTab === 'dashboard') drawDashboardCharts();
+          else if (activeTab === 'classes') drawClassesChart();
+          else if (activeTab === 'team') drawTeamFlowLines();
+          else if (activeTab === 'bk') drawBkConnectors();
+        } catch (err) {
+          console.error('Error saat resize layar:', err);
+        }
+      }, 120);
     });
   </script>
 </body>
