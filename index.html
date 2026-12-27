@@ -5258,8 +5258,23 @@
     function populateEvidenceProgramOptions() {
       const sel = document.getElementById('ev-program-id');
       if (!sel) return;
+
+      const programs = appState.programs.map(p => ({
+        id: String(p.id ?? ''),
+        title: String(p.title ?? '')
+      }));
+      const optionsKey = JSON.stringify(programs);
+
+      // Hindari membangun ulang opsi jika daftar program tidak berubah.
+      if (sel.dataset.optionsKey === optionsKey) return;
+
+      const previousValue = sel.value;
       sel.innerHTML = `<option value="">-- Umum / Seluruh Program --</option>` +
-        appState.programs.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.title)}</option>`).join('');
+        programs.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.title)}</option>`).join('');
+      sel.dataset.optionsKey = optionsKey;
+
+      // Pertahankan pilihan pengguna selama program tersebut masih tersedia.
+      if (programs.some(p => p.id === previousValue)) sel.value = previousValue;
     }
 
     function setGalleryFilter(f) {
