@@ -1897,6 +1897,20 @@
           <button type="button" onclick="document.getElementById('global-backup-input').click()" class="btn-3d-soft px-4 py-2.5 text-xs font-extrabold">⬆️ Muat File Backup (.JSON)</button>
           <button type="button" onclick="confirmResetAllData()" class="btn-3d-soft px-4 py-2.5 text-xs font-extrabold text-rose-600">↻ Reset Data Awal</button>
         </div>
+        <div class="mt-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-3 sm:p-4 space-y-3">
+          <div>
+            <h5 class="text-sm font-extrabold text-slate-800">Arsip Online Portal</h5>
+            <p class="text-[11px] text-slate-600 mt-1">Simpan titik arsip secara manual ke penyimpanan online. Arsip dapat diunduh atau dipulihkan kembali.</p>
+          </div>
+          <input id="cloud-archive-note" type="text" maxlength="100" placeholder="Keterangan arsip (contoh: Akhir Semester Ganjil)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sky-200 text-xs font-semibold outline-none" />
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="createCloudArchive()" class="btn-3d-emerald px-4 py-2.5 text-xs font-extrabold">☁️ Simpan Arsip Online</button>
+            <button type="button" onclick="loadCloudArchives()" class="btn-3d-soft px-4 py-2.5 text-xs font-extrabold">↻ Lihat Arsip</button>
+          </div>
+          <div id="cloud-archive-list" class="space-y-2">
+            <p class="text-[11px] text-slate-500">Tekan "Lihat Arsip" untuk memuat daftar arsip online.</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -5434,6 +5448,142 @@
       reader.onerror = () => showToast('File backup tidak dapat dibaca.');
       reader.readAsText(file);
       e.target.value = '';
+    }
+
+    function getCloudArchivePath(fileName) {
+      if (!/^[a-zA-Z0-9_-]+\\.json$/.test(String(fileName || ''))) {
+        throw new Error('Nama file arsip tidak valid.');
+      }
+      return 'archives/' + fileName;
+    }
+
+    function formatArchiveDate(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return 'Tanggal tidak diketahui';
+      return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+
+    async function createCloudArchive() {
+      if (!cloudSyncReady || !supabaseClient) {
+        showToast('Login admin diperlukan sebelum membuat arsip online.');
+        return;
+      }
+      const noteInput = document.getElementById('cloud-archive-note');
+      const note = (noteInput?.value || '').trim().slice(0, 100);
+      try {
+        showToast('Menyiapkan arsip lengkap beserta foto dan dokumen...');
+        const archiveState = await convertStorageToBackupData(appState);
+        const archive = {
+          format: 'portal-kesiswaan-archive',
+          version: 1,
+          createdAt: new Date().toISOString(),
+          note: note,
+          state: archiveState
+        };
+        const blob = new Blob([JSON.stringify(archive)], { type: 'application/json' });
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const fileName = 'Backup_Portal_Kesiswaan_' + stamp + '.json';
+        const path = getCloudArchivePath(fileName);
+        const { error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET)
+          .upload(path, blob, { contentType: 'application/json', upsert: false });
+        if (error) throw error;
+        if (noteInput) noteInput.value = '';
+        showToast('Arsip online berhasil disimpan.');
+        await loadCloudArchives();
+      } catch (err) {
+        console.error('Pembuatan arsip online gagal:', err);
+        showToast('Arsip online gagal dibuat: ' + (err.message || 'Periksa koneksi dan kapasitas penyimpanan.'));
+      }
+    }
+
+    async function loadCloudArchives() {
+      const list = document.getElementById('cloud-archive-list');
+      if (!list) return;
+      if (!cloudSyncReady || !supabaseClient) {
+        list.innerHTML = '<p class="text-[11px] text-amber-700">Login admin diperlukan untuk melihat arsip online.</p>';
+        return;
+      }
+      list.innerHTML = '<p class="text-[11px] text-slate-500">Memuat daftar arsip...</p>';
+      try {
+        const { data, error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET)
+          .list('archives', { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
+        if (error) throw error;
+        const files = (data || []).filter(item => item.name && /^[a-zA-Z0-9_-]+\\.json$/.test(item.name));
+        if (!files.length) {
+          list.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada arsip online.</p>';
+          return;
+        }
+        list.innerHTML = files.map(item => {
+          const safeName = escapeHTML(item.name);
+          const safePath = getCloudArchivePath(item.name);
+          const dateLabel = formatArchiveDate(item.created_at || item.updated_at);
+          return `<div class="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="min-w-0"><p class="text-xs font-extrabold text-slate-800 break-all">${safeName}</p><p class="text-[10px] text-slate-500 mt-1">${escapeHTML(dateLabel)}</p></div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <button type="button" onclick="downloadCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold">⬇️ Unduh</button>
+              <button type="button" onclick="confirmRestoreCloudArchive('${safeName}')" class="btn-3d-soft px-3 py-2 text-[10px] font-extrabold text-amber-700">↩ Pulihkan</button>
+            </div>
+          </div>`;
+        }).join('');
+      } catch (err) {
+        console.error('Daftar arsip gagal dimuat:', err);
+        list.innerHTML = '<p class="text-[11px] text-rose-600">Daftar arsip tidak dapat dimuat. Periksa koneksi dan izin penyimpanan.</p>';
+      }
+    }
+
+    async function downloadCloudArchive(fileName) {
+      try {
+        const path = getCloudArchivePath(fileName);
+        const { data, error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET).download(path);
+        if (error) throw error;
+        const url = URL.createObjectURL(data);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast('File arsip berhasil disiapkan untuk diunduh.');
+      } catch (err) {
+        console.error('Unduh arsip gagal:', err);
+        showToast('Arsip gagal diunduh: ' + (err.message || 'Periksa koneksi.'));
+      }
+    }
+
+    function confirmRestoreCloudArchive(fileName) {
+      openConfirmDialog(
+        'Pulihkan Arsip Portal?',
+        'Data portal saat ini akan diganti dengan isi arsip yang dipilih. Pastikan kondisi data sekarang sudah dicadangkan jika masih diperlukan.',
+        () => restoreCloudArchive(fileName)
+      );
+    }
+
+    async function restoreCloudArchive(fileName) {
+      if (!cloudSyncReady || !supabaseClient) {
+        showToast('Login admin diperlukan untuk memulihkan arsip.');
+        return;
+      }
+      try {
+        showToast('Mengunduh dan memeriksa arsip...');
+        const path = getCloudArchivePath(fileName);
+        const { data, error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET).download(path);
+        if (error) throw error;
+        const archive = JSON.parse(await data.text());
+        if (!archive || archive.format !== 'portal-kesiswaan-archive' || !archive.state || typeof archive.state !== 'object') {
+          throw new Error('Format arsip tidak dikenali atau tidak lengkap.');
+        }
+        appState = mergeWithDefaults(archive.state);
+        applyBrandingAndTheme();
+        renderAllViews();
+        const saved = await saveCloudState();
+        if (!saved) throw new Error('Arsip sudah dibaca, tetapi belum berhasil disimpan sebagai data aktif online.');
+        closeModal('modal-settings');
+        showToast('Arsip berhasil dipulihkan. Data aktif portal sudah diperbarui.');
+      } catch (err) {
+        console.error('Pemulihan arsip gagal:', err);
+        showToast('Pemulihan arsip gagal: ' + (err.message || 'Periksa koneksi.'));
+      }
     }
 
     function confirmResetAllData() {
