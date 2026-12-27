@@ -3155,7 +3155,7 @@
       document.getElementById('viewer-subtitle').textContent = subtitle || 'SMAS Nusantara 2026–2027';
       document.getElementById('viewer-body').innerHTML = `
         <div class="flex flex-col items-center justify-center w-full">
-          <img src="${photo}" alt="${escapeHTML(title)}" class="max-w-full max-h-[72vh] rounded-2xl shadow-xl object-contain" />
+          <img src="${photo}" alt="${escapeHTML(title)}" decoding="async" class="max-w-full max-h-[72vh] rounded-2xl shadow-xl object-contain" />
         </div>`;
       openModal('modal-evidence-viewer');
     }
@@ -3316,7 +3316,7 @@
       // Gunakan signed URL foto lama jika tersedia. URL ini diperbarui saat login
       // dari marker bucket privat, sehingga foto tetap terlihat sambil migrasi publik diperbaiki.
       const avatarSource = s.avatar && !isStorageMarker(s.avatar) ? s.avatar : PUBLIC_AVATAR_URL;
-      const avatarHTML = `<img src="${avatarSource}" alt="Foto Profil Kesiswaan" class="w-full h-full object-cover object-top" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'font-display font-bold text-sky-700',textContent:'SN'}))" />`;
+      const avatarHTML = `<img src="${avatarSource}" alt="Foto Profil Kesiswaan" decoding="async" class="w-full h-full object-cover object-top" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'font-display font-bold text-sky-700',textContent:'SN'}))" />`;
       const headerAv = document.getElementById('header-avatar-box');
       const loginAv = document.getElementById('login-avatar-preview');
       if (headerAv) headerAv.innerHTML = avatarHTML;
