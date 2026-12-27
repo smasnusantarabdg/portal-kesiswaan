@@ -137,6 +137,37 @@
       pointer-events: none;
     }
 
+    .login-loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background: rgba(2, 6, 23, 0.68);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    .login-loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid rgba(255, 255, 255, 0.24);
+      border-top-color: #38bdf8;
+      border-right-color: #34d399;
+      border-radius: 50%;
+      animation: loginLoadingSpin 0.8s linear infinite;
+    }
+
+    @keyframes loginLoadingSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .login-loading-spinner { animation-duration: 1.8s; }
+    }
+
     /* Volumetric Spotlight Beam */
     .lamp-beam {
       position: fixed;
@@ -892,6 +923,16 @@
               </button>
             </div>
           </form>
+        </div>
+      </div>
+    </div>
+
+    <div id="login-loading-overlay" class="login-loading-overlay hidden" role="status" aria-live="polite" aria-label="Sedang memuat Portal Kesiswaan">
+      <div class="flex flex-col items-center gap-4 rounded-3xl border border-white/20 bg-slate-900/90 px-8 py-7 text-center shadow-2xl">
+        <div class="login-loading-spinner" aria-hidden="true"></div>
+        <div>
+          <p class="text-sm font-extrabold tracking-wide text-white">Menyiapkan Portal Kesiswaan</p>
+          <p class="mt-1 text-xs font-medium text-slate-300">Mohon tunggu sebentar, data sedang dimuat...</p>
         </div>
       </div>
     </div>
@@ -3264,6 +3305,8 @@
       }
       if (submitButton) submitButton.disabled = true;
       errBox.classList.add('hidden');
+      const loadingOverlay = document.getElementById('login-loading-overlay');
+      if (loadingOverlay) loadingOverlay.classList.remove('hidden');
       try {
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -3284,6 +3327,7 @@
         errBox.textContent = err.message || 'Email atau kata sandi tidak sesuai.';
         errBox.classList.remove('hidden');
       } finally {
+        if (loadingOverlay) loadingOverlay.classList.add('hidden');
         if (submitButton) submitButton.disabled = false;
       }
     }
