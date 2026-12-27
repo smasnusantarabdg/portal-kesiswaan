@@ -5451,7 +5451,7 @@
     }
 
     function getCloudArchivePath(fileName) {
-      if (!/^[a-zA-Z0-9_-]+\\.json$/.test(String(fileName || ''))) {
+      if (!/^[a-zA-Z0-9_-]+\.json$/.test(String(fileName || ''))) {
         throw new Error('Nama file arsip tidak valid.');
       }
       return 'archives/' + fileName;
@@ -5508,7 +5508,7 @@
         const { data, error } = await supabaseClient.storage.from(PORTAL_STORAGE_BUCKET)
           .list('archives', { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
         if (error) throw error;
-        const files = (data || []).filter(item => item.name && /^[a-zA-Z0-9_-]+\\.json$/.test(item.name));
+        const files = (data || []).filter(item => item.name && /^[a-zA-Z0-9_-]+\.json$/.test(item.name));
         if (!files.length) {
           list.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada arsip online.</p>';
           return;
